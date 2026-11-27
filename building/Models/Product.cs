@@ -47,9 +47,9 @@ public partial class Product
 
     public virtual Manufacturer Manufacturer { get; set; } = null!;
 
+    public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+
     public virtual Supplier Supplier { get; set; } = null!;
 
     public virtual Unit Unit { get; set; } = null!;
-
-    public bool HasBigDiscount => DiscountPercent > 15;
 }

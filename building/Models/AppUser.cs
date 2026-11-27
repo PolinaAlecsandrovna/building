@@ -31,5 +31,7 @@ public partial class AppUser
 
     public string? FullName { get; set; }
 
+    public virtual ICollection<CustomerOrder> CustomerOrders { get; set; } = new List<CustomerOrder>();
+
     public virtual Role Role { get; set; } = null!;
 }

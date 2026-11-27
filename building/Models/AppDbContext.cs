@@ -19,11 +19,25 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Category> Categories { get; set; }
 
+    public virtual DbSet<City> Cities { get; set; }
+
+    public virtual DbSet<CityStreet> CityStreets { get; set; }
+
+    public virtual DbSet<CustomerOrder> CustomerOrders { get; set; }
+
     public virtual DbSet<Manufacturer> Manufacturers { get; set; }
+
+    public virtual DbSet<OrderItem> OrderItems { get; set; }
+
+    public virtual DbSet<OrderStatus> OrderStatuses { get; set; }
+
+    public virtual DbSet<PickupPoint> PickupPoints { get; set; }
 
     public virtual DbSet<Product> Products { get; set; }
 
     public virtual DbSet<Role> Roles { get; set; }
+
+    public virtual DbSet<Street> Streets { get; set; }
 
     public virtual DbSet<Supplier> Suppliers { get; set; }
 
@@ -97,6 +111,91 @@ public partial class AppDbContext : DbContext
                 .HasColumnName("name");
         });
 
+        modelBuilder.Entity<City>(entity =>
+        {
+            entity.HasKey(e => e.CityId).HasName("city_pkey");
+
+            entity.ToTable("city", tb => tb.HasComment("Города пунктов выдачи"));
+
+            entity.HasIndex(e => e.Name, "city_name_key").IsUnique();
+
+            entity.Property(e => e.CityId).HasColumnName("city_id");
+            entity.Property(e => e.Name)
+                .HasMaxLength(100)
+                .HasColumnName("name");
+        });
+
+        modelBuilder.Entity<CityStreet>(entity =>
+        {
+            entity.HasKey(e => new { e.CityId, e.StreetId }).HasName("pk_city_street");
+
+            entity.ToTable("city_street", tb => tb.HasComment("Связь «город — улица»: одноимённые улицы возможны в разных городах"));
+
+            entity.HasIndex(e => e.StreetId, "idx_city_street_street");
+
+            entity.Property(e => e.CityId).HasColumnName("city_id");
+            entity.Property(e => e.StreetId).HasColumnName("street_id");
+
+            entity.HasOne(d => d.City).WithMany(p => p.CityStreets)
+                .HasForeignKey(d => d.CityId)
+                .HasConstraintName("city_street_city_id_fkey");
+
+            entity.HasOne(d => d.Street).WithMany(p => p.CityStreets)
+                .HasForeignKey(d => d.StreetId)
+                .HasConstraintName("city_street_street_id_fkey");
+        });
+
+        modelBuilder.Entity<CustomerOrder>(entity =>
+        {
+            entity.HasKey(e => e.OrderId).HasName("customer_order_pkey");
+
+            entity.ToTable("customer_order", tb => tb.HasComment("Заказы клиентов"));
+
+            entity.HasIndex(e => e.Article, "customer_order_article_key").IsUnique();
+
+            entity.HasIndex(e => e.OrderDate, "idx_order_date");
+
+            entity.HasIndex(e => e.PickupPointId, "idx_order_point");
+
+            entity.HasIndex(e => e.OrderStatusId, "idx_order_status");
+
+            entity.HasIndex(e => e.UserId, "idx_order_user");
+
+            entity.Property(e => e.OrderId).HasColumnName("order_id");
+            entity.Property(e => e.Article)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("('RM-'::text || lpad((nextval('order_article_seq'::regclass))::text, 6, '0'::text))")
+                .HasComment("Артикул заказа, генерируется автоматически (RM-001001)")
+                .HasColumnName("article");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.IssueDate)
+                .HasComment("Дата выдачи заказа, NULL — ещё не выдан")
+                .HasColumnName("issue_date");
+            entity.Property(e => e.OrderDate)
+                .HasDefaultValueSql("CURRENT_DATE")
+                .HasColumnName("order_date");
+            entity.Property(e => e.OrderStatusId).HasColumnName("order_status_id");
+            entity.Property(e => e.PickupPointId).HasColumnName("pickup_point_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.OrderStatus).WithMany(p => p.CustomerOrders)
+                .HasForeignKey(d => d.OrderStatusId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("customer_order_order_status_id_fkey");
+
+            entity.HasOne(d => d.PickupPoint).WithMany(p => p.CustomerOrders)
+                .HasForeignKey(d => d.PickupPointId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("customer_order_pickup_point_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.CustomerOrders)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("customer_order_user_id_fkey");
+        });
+
         modelBuilder.Entity<Manufacturer>(entity =>
         {
             entity.HasKey(e => e.ManufacturerId).HasName("manufacturer_pkey");
@@ -109,6 +208,75 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Name)
                 .HasMaxLength(100)
                 .HasColumnName("name");
+        });
+
+        modelBuilder.Entity<OrderItem>(entity =>
+        {
+            entity.HasKey(e => new { e.OrderId, e.ProductId }).HasName("pk_order_item");
+
+            entity.ToTable("order_item", tb => tb.HasComment("Позиции заказа"));
+
+            entity.HasIndex(e => e.ProductId, "idx_order_item_product");
+
+            entity.Property(e => e.OrderId).HasColumnName("order_id");
+            entity.Property(e => e.ProductId).HasColumnName("product_id");
+            entity.Property(e => e.Quantity).HasColumnName("quantity");
+            entity.Property(e => e.UnitPrice)
+                .HasPrecision(10, 2)
+                .HasComment("Цена товара на момент оформления заказа")
+                .HasColumnName("unit_price");
+
+            entity.HasOne(d => d.Order).WithMany(p => p.OrderItems)
+                .HasForeignKey(d => d.OrderId)
+                .HasConstraintName("order_item_order_id_fkey");
+
+            entity.HasOne(d => d.Product).WithMany(p => p.OrderItems)
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("order_item_product_id_fkey");
+        });
+
+        modelBuilder.Entity<OrderStatus>(entity =>
+        {
+            entity.HasKey(e => e.OrderStatusId).HasName("order_status_pkey");
+
+            entity.ToTable("order_status", tb => tb.HasComment("Справочник статусов заказа"));
+
+            entity.HasIndex(e => e.Name, "order_status_name_key").IsUnique();
+
+            entity.Property(e => e.OrderStatusId).HasColumnName("order_status_id");
+            entity.Property(e => e.Name)
+                .HasMaxLength(40)
+                .HasColumnName("name");
+        });
+
+        modelBuilder.Entity<PickupPoint>(entity =>
+        {
+            entity.HasKey(e => e.PickupPointId).HasName("pickup_point_pkey");
+
+            entity.ToTable("pickup_point", tb => tb.HasComment("Пункты выдачи заказов, импортированные из Excel"));
+
+            entity.HasIndex(e => new { e.CityId, e.StreetId }, "idx_pickup_point_city_street");
+
+            entity.HasIndex(e => new { e.PostalIndex, e.CityId, e.StreetId, e.House }, "uq_pickup_point_address").IsUnique();
+
+            entity.Property(e => e.PickupPointId).HasColumnName("pickup_point_id");
+            entity.Property(e => e.CityId).HasColumnName("city_id");
+            entity.Property(e => e.House)
+                .HasMaxLength(10)
+                .HasComment("Номер дома; NULL — дом в источнике не указан")
+                .HasColumnName("house");
+            entity.Property(e => e.PostalIndex)
+                .HasMaxLength(6)
+                .IsFixedLength()
+                .HasComment("Почтовый индекс, 6 цифр")
+                .HasColumnName("postal_index");
+            entity.Property(e => e.StreetId).HasColumnName("street_id");
+
+            entity.HasOne(d => d.CityStreet).WithMany(p => p.PickupPoints)
+                .HasForeignKey(d => new { d.CityId, d.StreetId })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_pickup_point_city_street");
         });
 
         modelBuilder.Entity<Product>(entity =>
@@ -196,6 +364,20 @@ public partial class AppDbContext : DbContext
                 .HasColumnName("code");
             entity.Property(e => e.Name)
                 .HasMaxLength(50)
+                .HasColumnName("name");
+        });
+
+        modelBuilder.Entity<Street>(entity =>
+        {
+            entity.HasKey(e => e.StreetId).HasName("street_pkey");
+
+            entity.ToTable("street", tb => tb.HasComment("Улицы (уникальные названия)"));
+
+            entity.HasIndex(e => e.Name, "street_name_key").IsUnique();
+
+            entity.Property(e => e.StreetId).HasColumnName("street_id");
+            entity.Property(e => e.Name)
+                .HasMaxLength(150)
                 .HasColumnName("name");
         });
 

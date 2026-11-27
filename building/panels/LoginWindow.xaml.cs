@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Microsoft.EntityFrameworkCore;
 
 namespace building.panels
 {
@@ -28,7 +29,9 @@ namespace building.panels
         {
             using var db = new AppDbContext();
 
-            var user = db.AppUsers.FirstOrDefault(u => u.Login == LoginBox.Text.Trim() && u.Password == PasswordBox.Password);
+            var user = db.AppUsers
+                .Include(u => u.Role)
+                .FirstOrDefault(u => u.Login == LoginBox.Text.Trim() && u.Password == PasswordBox.Password);
 
             if (user == null)
             {
