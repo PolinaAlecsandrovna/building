@@ -52,7 +52,6 @@ public partial class ProductEditWindow : Window
         _oldImage = product.ImagePath;
         ImagePreview.Source = LoadImage(product.ImagePath);
 
-        // ID показываем только при редактировании и только для чтения
         IdPanel.Visibility = Visibility.Visible;
         IdBox.Text = product.ProductId.ToString();
     }
